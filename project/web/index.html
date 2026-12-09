@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Color Similarity Assessor</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Color Similarity Assessor <span class="sub">OkLab · naive mean/std baseline</span></h1>
+  </header>
+
+  <main>
+    <section class="images">
+      <figure class="panel" data-slot="source">
+        <figcaption><span class="tag">Source</span><span class="name">image to adjust</span></figcaption>
+        <label class="drop">
+          <input type="file" accept="image/*" hidden>
+          <img alt="">
+          <span class="hint">Drop or click to load</span>
+        </label>
+        <div class="swatch"><i></i><span></span></div>
+      </figure>
+
+      <figure class="panel" data-slot="target">
+        <figcaption><span class="tag">Target</span><span class="name">reference look</span></figcaption>
+        <label class="drop">
+          <input type="file" accept="image/*" hidden>
+          <img alt="">
+          <span class="hint">Drop or click to load</span>
+        </label>
+        <div class="swatch"><i></i><span></span></div>
+      </figure>
+
+      <figure class="panel" data-slot="result">
+        <figcaption><span class="tag">Result</span><span class="name">source moved toward target</span></figcaption>
+        <div class="drop readonly">
+          <img alt="">
+          <span class="hint">Load both images</span>
+        </div>
+        <div class="swatch"><i></i><span></span></div>
+      </figure>
+    </section>
+
+    <section class="bottom">
+      <div class="card">
+        <h2>Assessment</h2>
+        <div class="scores">
+          <div><span class="label">Source vs target</span><b id="score-before">–</b></div>
+          <div class="arrow">→</div>
+          <div><span class="label">Result vs target</span><b id="score-after">–</b></div>
+        </div>
+        <table id="metrics">
+          <thead><tr><th>Metric</th><th>Src→Tgt</th><th>Res→Tgt</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="note">Signed deltas are target − image. Score = 100·exp(−D/τ), D = √(ΔE<sub>mean</sub>² + Δσ²).</p>
+      </div>
+
+      <div class="card">
+        <h2>Distribution</h2>
+        <canvas id="ab-plot" width="440" height="440"></canvas>
+        <div class="toggles" id="plot-toggles">
+          <label><input type="checkbox" value="source" checked> Source</label>
+          <label><input type="checkbox" value="target" checked> Target</label>
+          <label><input type="checkbox" value="result"> Result</label>
+        </div>
+        <canvas id="l-plot" width="440" height="120"></canvas>
+        <p class="note">Top: OkLab a–b plane (dots are pixel samples, rings are means). Bottom: lightness L histogram, source dashed, target solid, result dotted.</p>
+      </div>
+
+      <div class="card">
+        <h2>Move to target</h2>
+        <div class="field">
+          <span class="label">Method</span>
+          <div class="seg" id="method">
+            <button data-v="mean">Mean shift</button>
+            <button data-v="meanstd" class="on">Mean + std</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Strength <b id="strength-val">100%</b></span>
+          <input type="range" id="strength" min="0" max="100" value="100">
+        </div>
+        <div class="field">
+          <span class="label">Channels</span>
+          <div class="seg multi" id="channels">
+            <button data-i="0" class="on">L lightness</button>
+            <button data-i="1" class="on">a green–red</button>
+            <button data-i="2" class="on">b blue–yellow</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Score strictness τ <b id="tau-val">0.15</b></span>
+          <input type="range" id="tau" min="0.02" max="0.5" step="0.01" value="0.15">
+          <span class="label">Only changes how the distance is turned into 0–100. Lower = stricter. Rankings never change.</span>
+        </div>
+        <div class="field row">
+          <button id="swap" class="ghost">Swap source/target</button>
+          <button id="export" disabled>Download full-res PNG</button>
+        </div>
+        <p class="status" id="status"></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
