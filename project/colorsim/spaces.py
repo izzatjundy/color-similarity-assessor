@@ -46,8 +46,9 @@ HIST_RANGES = {
 }
 
 
-def ciede2000(lab1, lab2):
-    """CIEDE2000 color difference. Inputs broadcast; last axis is (L, a, b)."""
+def ciede2000(lab1, lab2, kL=1.0, kC=1.0, kH=1.0):
+    """CIEDE2000 color difference. Inputs broadcast; last axis is (L, a, b).
+    kL, kC, kH are the standard parametric factors (all 1 for reference conditions)."""
     lab1, lab2 = np.asarray(lab1, float), np.asarray(lab2, float)
     L1, a1, b1 = lab1[..., 0], lab1[..., 1], lab1[..., 2]
     L2, a2, b2 = lab2[..., 0], lab2[..., 1], lab2[..., 2]
@@ -86,5 +87,5 @@ def ciede2000(lab1, lab2):
     Sh = 1 + 0.015 * Cbarp * T
     Rt = -np.sin(np.radians(2 * dtheta)) * Rc
 
-    return np.sqrt((dLp / Sl) ** 2 + (dCp / Sc) ** 2 + (dHp / Sh) ** 2
-                   + Rt * (dCp / Sc) * (dHp / Sh))
+    return np.sqrt((dLp / (kL * Sl)) ** 2 + (dCp / (kC * Sc)) ** 2 + (dHp / (kH * Sh)) ** 2
+                   + Rt * (dCp / (kC * Sc)) * (dHp / (kH * Sh)))

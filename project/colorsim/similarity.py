@@ -30,25 +30,41 @@ N_DIRECTIONS = 64
 @dataclass
 class Signature:
     space: str
+    chroma_weight: float  # k in the weighted space (L, k*a, k*b); 1 = the space as defined
     pixels: np.ndarray    # (N_SAMPLE, 3) random pixel sample, same size for every image
     palette: np.ndarray   # (k, 3) cluster centres
     weights: np.ndarray   # (k,) share of pixels in each cluster, sums to 1
     hist: np.ndarray      # (HIST_BINS**3,) normalised histogram
 
 
-def signature(rgb: np.ndarray, space: str, seed: int = 0) -> Signature:
-    px_all = convert(rgb, space).reshape(-1, 3)
+def weight_chroma(px: np.ndarray, k: float) -> np.ndarray:
+    """Map (L, a, b) to (L, k*a, k*b): color differences count k times as much as lightness."""
+    return px * np.array([1.0, k, k]) if k != 1 else px
+
+
+def signature(rgb: np.ndarray, space: str, chroma_weight: float = 1.0, seed: int = 0,
+              converted: np.ndarray = None) -> Signature:
+    """Reduce an image to a Signature. `converted` lets callers reuse a conversion to `space`.
+
+    chroma_weight applies to the opponent spaces (cielab, oklab) only. The histogram is
+    always built on the unweighted space, since scaling an axis together with its bin
+    range does not change a histogram.
+    """
+    if chroma_weight != 1 and space == "rgb":
+        raise ValueError("chroma_weight needs a lightness/opponent space (cielab or oklab)")
+    px_all = (converted if converted is not None else convert(rgb, space)).reshape(-1, 3)
     rng = np.random.default_rng(seed)
     px = px_all[rng.choice(len(px_all), N_SAMPLE, replace=len(px_all) < N_SAMPLE)]
+    px_w = weight_chroma(px, chroma_weight)
 
-    centres, labels = kmeans2(px, PALETTE_K, minit="++", seed=seed, iter=25)
+    centres, labels = kmeans2(px_w, PALETTE_K, minit="++", seed=seed, iter=25)
     counts = np.bincount(labels, minlength=PALETTE_K).astype(float)
     keep = counts > 0
     weights = counts[keep] / counts.sum()
 
     hist, _ = np.histogramdd(px_all, bins=HIST_BINS, range=HIST_RANGES[space])
     hist = hist.ravel() / hist.sum()
-    return Signature(space, px, centres[keep], weights, hist)
+    return Signature(space, chroma_weight, px_w, centres[keep], weights, hist)
 
 
 # ---------- metrics ----------
@@ -81,9 +97,12 @@ def palette_emd(s1: Signature, s2: Signature) -> float:
     return emd(s1.weights, s2.weights, cost)
 
 
-def palette_emd_de2000(s1: Signature, s2: Signature) -> float:
-    assert s1.space == "cielab", "CIEDE2000 needs CIELAB signatures"
-    cost = ciede2000(s1.palette[:, None, :], s2.palette[None, :, :])
+def palette_emd_de2000(s1: Signature, s2: Signature, kL: float = 1.0) -> float:
+    """Palette EMD with CIEDE2000 as ground distance. kL is CIEDE2000's own lightness
+    factor (the L term is divided by kL), the formula's built-in way to weight color
+    over lightness, so it plays the role of chroma_weight for this metric."""
+    assert s1.space == "cielab" and s1.chroma_weight == 1 == s2.chroma_weight,         "CIEDE2000 needs unweighted CIELAB signatures"
+    cost = ciede2000(s1.palette[:, None, :], s2.palette[None, :, :], kL=kL)
     return emd(s1.weights, s2.weights, cost)
 
 
@@ -132,7 +151,7 @@ def component_features(s1: Signature, s2: Signature) -> dict:
     smaller of the two mean chromas: hue differences matter only as far as both images
     are actually colorful.
     """
-    assert s1.space == "oklab"
+    assert s1.space == "oklab" and s1.chroma_weight == 1 == s2.chroma_weight
     a, b = s1.pixels, s2.pixels
     Ca, Cb = np.hypot(a[:, 1], a[:, 2]), np.hypot(b[:, 1], b[:, 2])
     hue_deg = _circular_w1(_hue_hist(a), _hue_hist(b)) * 10.0

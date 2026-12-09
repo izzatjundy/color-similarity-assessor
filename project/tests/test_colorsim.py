@@ -62,3 +62,18 @@ def test_metrics_identity_and_order():
             assert palette_emd_de2000(s0, s1) < palette_emd_de2000(s0, s2)
         if space == "oklab":
             assert all(v < 1e-9 for v in component_features(s0, s0).values())
+
+
+def test_chroma_weight():
+    from colorsim.similarity import signature, sliced_w, hist_intersection
+    rng = np.random.default_rng(5)
+    base = rng.random((48, 64, 3)) * 0.6 + 0.2
+    lighter = np.clip(base * 1.15, 0, 1)                    # mostly a lightness change
+    tinted = np.clip(base + [0.04, -0.02, -0.04], 0, 1)     # mostly a color change
+    sig = lambda x, k: signature(x, "oklab", chroma_weight=k)
+    # With a large chroma weight the color change must count relatively more.
+    r1 = sliced_w(sig(base, 1), sig(tinted, 1)) / sliced_w(sig(base, 1), sig(lighter, 1))
+    r6 = sliced_w(sig(base, 6), sig(tinted, 6)) / sliced_w(sig(base, 6), sig(lighter, 6))
+    assert r6 > r1
+    # The histogram ignores the weight.
+    assert hist_intersection(sig(base, 1), sig(tinted, 1)) == hist_intersection(sig(base, 6), sig(tinted, 6))
