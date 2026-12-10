@@ -5,7 +5,10 @@ palette and a histogram); every metric then compares two signatures. Lower = mor
 similar. Metrics:
 
   mean_std      sqrt(|d mean|^2 + |d std|^2) of the pixels (the naive baseline)
-  hist          1 - histogram intersection of 8x8x8 color histograms (Swain & Ballard 1991)
+  moments       color moments: mean, std, skewness per channel (Stricker & Orengo 1995)
+  tonal         mean L, a, b, chroma per tonal range (shadows / midtones / highlights)
+  cast          color cast of each tonal range, measured on its less colorful pixels
+  hist         1 - histogram intersection of 8x8x8 color histograms (Swain & Ballard 1991)
   palette_emd   Earth Mover's Distance between k-means palettes, with the color space's
                 own pixel distance as ground distance (Rubner et al. 2000)
   palette_emd_de2000   same, but CIELAB with CIEDE2000 as ground distance
@@ -116,11 +119,78 @@ def sliced_w(s1: Signature, s2: Signature) -> float:
     return float(np.abs(p1 - p2).mean())
 
 
+def _moments(px):
+    mu = px.mean(0)
+    sd = px.std(0)
+    skew = np.cbrt(((px - mu) ** 3).mean(0))   # Stricker & Orengo: cube root of 3rd central moment
+    return np.concatenate([mu, sd, skew])
+
+
+def color_moments(s1: Signature, s2: Signature) -> float:
+    """Color moments (Stricker & Orengo 1995): mean, std and skewness per channel, L1 distance."""
+    return float(np.abs(_moments(s1.pixels) - _moments(s2.pixels)).sum())
+
+
 METRICS = {
     "mean_std": mean_std,
+    "moments": color_moments,
     "hist": hist_intersection,
     "palette_emd": palette_emd,
     "sliced_w": sliced_w,
+}
+
+
+# ---------- tonal-range representations (lightness/opponent spaces only) ----------
+# Each image is split into its own darkest, middle and brightest third of pixels (by L),
+# the way a colorist thinks in shadows / midtones / highlights. Using each image's own
+# thirds, rather than fixed L thresholds, compares tonal *ranges* even when one scene is
+# darker than the other.
+
+def _tonal_bands(px):
+    L = px[:, 0]
+    t1, t2 = np.percentile(L, [100 / 3, 200 / 3])
+    return [L <= t1, (L > t1) & (L <= t2), L > t2]
+
+
+def _tonal_vector(px):
+    C = np.hypot(px[:, 1], px[:, 2])
+    v = []
+    for m in _tonal_bands(px):
+        m = m if m.any() else np.ones(len(px), bool)
+        v += [px[m, 0].mean(), px[m, 1].mean(), px[m, 2].mean(), C[m].mean()]
+    return np.array(v)
+
+
+def tonal_ranges(s1: Signature, s2: Signature) -> float:
+    """R6: mean lightness, mean a, mean b and mean chroma in shadows, midtones and highlights."""
+    return float(np.linalg.norm(_tonal_vector(s1.pixels) - _tonal_vector(s2.pixels)))
+
+
+def _cast_vector(px):
+    C = np.hypot(px[:, 1], px[:, 2])
+    v = []
+    for m in _tonal_bands(px):
+        m = m if m.any() else np.ones(len(px), bool)
+        neutral = m & (C <= np.median(C[m]))   # the less colorful half of this tonal range
+        v += [px[neutral, 1].mean(), px[neutral, 2].mean()]
+    return np.array(v)
+
+
+def neutral_cast(s1: Signature, s2: Signature) -> float:
+    """R7: the color cast of each tonal range, measured on its less colorful pixels.
+
+    Strongly colored objects (a red wall, a yellow raft) are mostly content; a grade shows
+    up as a tint on greys, whites and skin. This representation keeps only that tint.
+    Limitation: if one strongly colored object fills most of a tonal range (e.g. a flat,
+    evenly lit wall covering the midtones), it becomes that range's "less colorful half"
+    and is mistaken for a cast.
+    """
+    return float(np.linalg.norm(_cast_vector(s1.pixels) - _cast_vector(s2.pixels)))
+
+
+OPPONENT_METRICS = {
+    "tonal": tonal_ranges,
+    "cast": neutral_cast,
 }
 
 

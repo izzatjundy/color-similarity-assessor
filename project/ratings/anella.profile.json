@@ -1,10 +1,9 @@
 {
  "rater": "anella",
  "role": "photographer",
- "years": null,
+ "years": 2,
  "device": "laptop",
  "filter_off": null,
  "screen": null,
- "user_agent": null,
- "note": "written by hand after rating; fill in years"
+ "user_agent": null
 }

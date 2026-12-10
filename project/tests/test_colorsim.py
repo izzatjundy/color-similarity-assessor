@@ -77,3 +77,25 @@ def test_chroma_weight():
     assert r6 > r1
     # The histogram ignores the weight.
     assert hist_intersection(sig(base, 1), sig(tinted, 1)) == hist_intersection(sig(base, 6), sig(tinted, 6))
+
+
+def test_tonal_and_cast_representations():
+    from colorsim.similarity import signature, OPPONENT_METRICS, neutral_cast, mean_std
+    rng = np.random.default_rng(9)
+    base = np.clip(rng.normal(0.5, 0.15, (60, 80, 1)) + rng.normal(0, 0.02, (60, 80, 3)), 0, 1)
+    near = np.clip(base * 1.02, 0, 1)
+    far = np.clip(base * 0.5 + [0.3, 0.0, 0.2], 0, 1)
+    for space in ("cielab", "oklab"):
+        s0, s1, s2 = (signature(x, space) for x in (base, near, far))
+        for name, f in OPPONENT_METRICS.items():
+            assert f(s0, s0) < 1e-12, (name, space)
+            assert f(s0, s1) < f(s0, s2), (name, space)
+
+    # A big saturated object is content; a subtle global tint is a grade.
+    content = base.copy()
+    # 30% of the frame is a red wall with natural shading (so it spans the tonal ranges)
+    content[:, :24] = np.clip(base[:, :24, :1] * [1.7, 0.25, 0.25], 0, 1)
+    tint = np.clip(base + [-0.03, 0.01, 0.03], 0, 1)        # slight cool grade
+    s0, sc, st = (signature(x, "oklab") for x in (base, content, tint))
+    assert neutral_cast(s0, sc) < neutral_cast(s0, st)      # cast ignores the wall, sees the grade
+    assert mean_std(s0, sc) > mean_std(s0, st)              # the mean is dragged by the wall

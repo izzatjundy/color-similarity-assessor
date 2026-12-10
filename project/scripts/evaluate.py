@@ -37,20 +37,23 @@ from scipy.stats import binomtest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from colorsim.spaces import SPACES, convert  # noqa: E402
-from colorsim.similarity import (METRICS, signature, palette_emd_de2000,  # noqa: E402
-                                 component_features)
+from colorsim.similarity import (METRICS, OPPONENT_METRICS, signature,  # noqa: E402
+                                 palette_emd_de2000, component_features)
+
+ALL_METRICS = {**METRICS, **OPPONENT_METRICS}
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "data" / "cache" / "signatures_v2.pkl"
 OUT = ROOT / "results"
 KS = [1, 1.5, 2, 3, 4, 6, 8, 12]
 WEIGHTED_SPACES = ("cielab", "oklab")
-SWEEP_METRICS = ("mean_std", "sliced_w", "palette_emd")
+SWEEP_METRICS = ("mean_std", "moments", "tonal", "cast", "sliced_w", "palette_emd")
 COMPONENTS = ("tone", "chroma", "hue")
 CONSENSUS_SHARE = 0.75   # a question is "consensus" when at least this share of raters agree
 
 LABEL = {
-    "mean_std": "Mean/std", "hist": "Histogram int.", "palette_emd": "Palette EMD",
+    "mean_std": "Mean/std", "moments": "Color moments", "tonal": "Tonal ranges",
+    "cast": "Neutral cast", "hist": "Histogram int.", "palette_emd": "Palette EMD",
     "sliced_w": "Sliced Wasserstein", "palette_emd_de2000": "Palette EMD (CIEDE2000)",
     "tone": "Tone only", "chroma": "Chroma only", "hue": "Hue only",
     "components_fit": "Tone+chroma+hue (fitted)",
@@ -95,7 +98,7 @@ def pair_distances(s1, s2):
         d[f"hist@{sp}@1"] = METRICS["hist"](s1[(sp, 1)], s2[(sp, 1)])
         for k in KS:
             for m in SWEEP_METRICS:
-                d[f"{m}@{sp}@{k}"] = METRICS[m](s1[(sp, k)], s2[(sp, k)])
+                d[f"{m}@{sp}@{k}"] = ALL_METRICS[m](s1[(sp, k)], s2[(sp, k)])
     for k in KS:
         d[f"palette_emd_de2000@cielab@{k}"] = palette_emd_de2000(s1[("cielab", 1)], s2[("cielab", 1)], kL=k)
     for c, v in component_features(s1[("oklab", 1)], s2[("oklab", 1)]).items():
