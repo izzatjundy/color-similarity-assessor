@@ -44,6 +44,9 @@ ALL_METRICS = {**METRICS, **OPPONENT_METRICS}
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "data" / "cache" / "signatures_v2.pkl"
+PAIR_CACHE = ROOT / "data" / "cache" / "pair_distances.pkl"
+# Bump when a metric's definition changes, so cached pair distances are recomputed.
+PAIR_CACHE_VERSION = 3
 OUT = ROOT / "results"
 KS = [1, 1.5, 2, 3, 4, 6, 8, 12]
 WEIGHTED_SPACES = ("cielab", "oklab")
@@ -169,14 +172,21 @@ class Study:
         print(f"{len(self.triplets)} questions, {len(items)} distinct images")
         sigs = load_signatures(items)
 
-        print("  computing distances…")
         cache = {}
+        if PAIR_CACHE.is_file():
+            stored = pickle.loads(PAIR_CACHE.read_bytes())
+            if stored.get("version") == PAIR_CACHE_VERSION:
+                cache = stored["pairs"]
+        needed = {tuple(sorted((t["a"], t[s]))) for t in self.triplets.values() for s in "bc"}
+        todo = [p for p in needed if p not in cache]
+        if todo:
+            print(f"  computing distances for {len(todo)} image pairs…")
+            for key in todo:
+                cache[key] = pair_distances(sigs[key[0]], sigs[key[1]])
+            PAIR_CACHE.write_bytes(pickle.dumps({"version": PAIR_CACHE_VERSION, "pairs": cache}))
         for t in self.triplets.values():
             for side in "bc":
-                key = tuple(sorted((t["a"], t[side])))
-                if key not in cache:
-                    cache[key] = pair_distances(sigs[key[0]], sigs[key[1]])
-                t[f"d_{side}"] = cache[key]
+                t[f"d_{side}"] = cache[tuple(sorted((t["a"], t[side])))]
         self.metrics = list(next(iter(self.triplets.values()))["d_b"])
         # True where the metric says B is closer.
         self.says_b = {m: {i: t["d_b"][m] < t["d_c"][m] for i, t in self.triplets.items()}
