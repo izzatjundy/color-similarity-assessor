@@ -1,0 +1,179 @@
+\documentclass[conference]{IEEEtran}
+% IF4073 Pemrosesan Citra Digital, makalah. 6-10 pages, Times 10 pt, two columns.
+% Build:  latexmk -pdf main.tex   (from report/)
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+\graphicspath{{../project/results/figures/}{figures/}}
+
+% Drafting helper: visible notes that must be gone before submission.
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+
+\title{Beyond Pixel-Level Uniformity: Human-Aligned Whole-Image Color Similarity Using OkLab Representations}
+
+\author{\IEEEauthorblockN{Muhammad Izzat Jundy \todo{NIM}}
+\IEEEauthorblockA{\textit{Program Studi Teknik Informatika} \\
+\textit{Sekolah Teknik Elektro dan Informatika, Institut Teknologi Bandung}\\
+Bandung, Indonesia \\
+\todo{NIM}@std.stei.itb.ac.id, \todo{name}@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+\todo{Write last (about 150--200 words).}
+Problem: OkLab predicts how different two \emph{colors} look, but comparing the overall color of two \emph{images} needs a representation of the whole image, and naive ones do not match people.
+Method: six OkLab representations (moments, histogram, palette with EMD, sliced Wasserstein, tonal ranges, neutral cast) plus a color-versus-lightness weight $k$, scored against 1{,}100 two-alternative forced-choice answers from five visual professionals.
+Key results: plain representations agree with people 58--61\%, below rater-to-rater agreement (68.3\%); weighting color $4$--$8\times$ over lightness brings them to about 70\% under leave-one-rater-out validation; a colorist-inspired neutral-cast representation reaches 64.8\% without tuning.
+\end{abstract}
+
+\begin{IEEEkeywords}
+color similarity, OkLab, image color representation, Earth Mover's Distance, Wasserstein distance, perceptual evaluation, color grading
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+% - Motivation: colorists, photographers and designers constantly ask "do these two images
+%   have the same look?" (matching shots, keeping a series consistent, choosing references).
+% - OkLab (2020) is a perceptual space that predicts pixel-to-pixel color differences well
+%   and is now part of CSS; but a whole image is a distribution of colors, not one color.
+% - Naive answer (compare mean colors) fails: content dominates (a red wall drags the mean).
+%   Our own first attempt (mean / Reinhard transfer) failed for this reason -> motivation.
+% - Research question: with the color space fixed to OkLab, how should a whole image be
+%   represented so that similarity judgments match human perception?
+% - Contributions:
+%   1. A 2AFC study: 220 questions, 5 visual professionals (colorist, photographers,
+%      designers), 1,100 answers, with self-consistency checks.
+%   2. A comparison of six OkLab image representations against those judgments.
+%   3. Finding: plain OkLab distributions under-weight color relative to lightness;
+%      a single weight k (color 4-8x lightness) brings them to human level, validated
+%      leave-one-rater-out.
+%   4. A colorist-inspired neutral-cast representation that needs no tuning.
+\todo{Introduction prose.}
+
+% =====================================================================
+\section{Related Work}
+\subsection{Perceptual Color Spaces and Color Difference}
+% CIELAB, CIEDE2000 \cite{sharma2005}; OkLab \cite{ottosson2020}; OkLab weaker on
+% small color differences (STRESS) \cite{genspace2026}. Pixel-level, not image-level.
+\subsection{Image Color Descriptors}
+% Histograms \cite{swain1991}, color moments \cite{stricker1995}, EMD \cite{rubner2000},
+% sliced Wasserstein \cite{rabin2011}, colorfulness \cite{hasler2003}. Built for retrieval,
+% rarely evaluated against human color-similarity judgments, never in OkLab.
+\subsection{Perceptual Similarity and Color Transfer Evaluation}
+% DreamSim (human triplets, holistic) \cite{dreamsim2023}; EDOKS (OkLab chromatic term)
+% \cite{edoks2026}; color transfer \cite{reinhard2001,pitie2007}, its evaluation
+% \cite{faridul2016,hristova2017}. Gap: different content, interpretable OkLab representations,
+% human 2AFC.
+\todo{Related work prose.}
+
+% =====================================================================
+\section{Method}
+\subsection{The OkLab Color Space}
+% sRGB -> linear -> LMS -> cube root -> Lab (equations). L lightness, a/b opponent axes.
+\subsection{Whole-Image Representations}
+% Each image -> random sample of 4096 pixels in OkLab. Representations and distances:
+% R1 mean/std; R2 color moments (mean, std, skewness); R3 3-D histogram intersection;
+% R4 palette (k-means, 8 colors) + EMD; R5 sliced Wasserstein-1 (64 directions);
+% R6 tonal ranges (own darkest/middle/brightest thirds: mean L, a, b, C);
+% R7 neutral cast (a,b of the less colorful half of each tonal range).
+% (Also tone/chroma/hue components with fitted weights.)
+\subsection{Color-Versus-Lightness Weight}
+% Weighted space (L, k a, k b); k in {1, 1.5, 2, 3, 4, 6, 8, 12}. Why: OkLab's a,b span
+% about +-0.25 while L spans 0..1.
+\todo{Method prose and equations.}
+
+% =====================================================================
+\section{Experiment}
+\subsection{Stimuli}
+% 24 Kodak images \cite{kodak} x 9 versions (original + 8 moods made with OkLab grading
+% controls: teal-orange, golden hour, moonlight, faded film, bleach bypass, neon night,
+% 2 random). Figure: contact sheet.
+\subsection{Two-Alternative Forced-Choice Protocol}
+% 220 questions: 80 same-mood/different-photo, 60 same-photo/different-mood, 60 random,
+% 20 repeats (swapped) for self-consistency. Neutral grey surround, 350 ms grey gap,
+% same laptop, fixed brightness, night mode off; instructions.
+\subsection{Raters}
+% Table: role, years, consistency, median time, agreement with others.
+\subsection{Evaluation Measures}
+% Agreement with each rater (ties excluded); Wilson 95% intervals \cite{wilson1927};
+% human reference = rater-vs-rater agreement pooled over pairs; leave-one-rater-out
+% choice of k; McNemar exact test \cite{mcnemar1947} on the consensus set (>=75% agree).
+\todo{Experiment prose; rater table.}
+
+% =====================================================================
+\section{Results}
+\subsection{Human Agreement}
+% 68.3% [66.2, 70.3] rater-vs-rater; self-consistency 75-95%.
+\subsection{Plain Representations}
+% Table / Fig: all plain OkLab representations 58-61%, cast 64.8%.
+\subsection{Effect of the Color Weight}
+% Fig: agreement vs k; held-out ~70%; k stable across folds (mean/std: 4 in all folds).
+% McNemar: weighted vs plain p < 1e-4.
+\subsection{By Question Type and Difficulty}
+% Table: weighted OkLab tracks human agreement in every type; hard questions ~60%.
+\subsection{Examples}
+% Fig: consensus questions plain OkLab gets wrong and weighted gets right.
+\todo{Results prose, tables and figures.}
+
+% Figures from project/results/figures (regenerated by scripts/evaluate.py).
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_chroma_weight}
+\caption{\todo{Caption. Will be redrawn with OkLab representations as the main series.}}
+\label{fig:k}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_examples}
+\caption{\todo{Caption.}}
+\label{fig:examples}
+\end{figure}
+
+% =====================================================================
+\section{Discussion}
+% Why people discount lightness across different content (lightness differences mostly
+% come from the scene). Neutral cast captures the grade but misses colorfulness.
+% Representations converge once weighted: the balance matters more than the summary.
+% CIELAB as a reference: its axes already weight color more (one line, not a topic).
+% Limitations: 5 raters, one laptop, Kodak only, synthetic grades, k grid up to 12,
+% cast failure mode (flat object filling a tonal range).
+\todo{Discussion prose.}
+
+\section{Conclusion}
+\todo{Conclusion prose.}
+
+\section*{Acknowledgment}
+% Thank the raters (Anella, Shafa, Fathir, Reisya) and the course lecturer.
+\todo{Acknowledgment.}
+
+% Web references need URL and access date (course rule).
+\begin{thebibliography}{00}
+\bibitem{ottosson2020} B. Ottosson, ``A perceptual color space for image processing,'' Dec. 2020. [Online]. Available: \url{https://bottosson.github.io/posts/oklab/} \todo{access date}
+\bibitem{sharma2005} G. Sharma, W. Wu, and E. N. Dalal, ``The CIEDE2000 color-difference formula: Implementation notes, supplementary test data, and mathematical observations,'' \textit{Color Res. Appl.}, vol. 30, no. 1, pp. 21--30, 2005.
+\bibitem{swain1991} M. J. Swain and D. H. Ballard, ``Color indexing,'' \textit{Int. J. Comput. Vis.}, vol. 7, no. 1, pp. 11--32, 1991.
+\bibitem{stricker1995} M. Stricker and M. Orengo, ``Similarity of color images,'' in \textit{Proc. SPIE Storage and Retrieval for Image and Video Databases III}, vol. 2420, 1995, pp. 381--392.
+\bibitem{rubner2000} Y. Rubner, C. Tomasi, and L. J. Guibas, ``The Earth Mover's Distance as a metric for image retrieval,'' \textit{Int. J. Comput. Vis.}, vol. 40, no. 2, pp. 99--121, 2000.
+\bibitem{rabin2011} J. Rabin, G. Peyr\'e, J. Delon, and M. Bernot, ``Wasserstein barycenter and its application to texture mixing,'' in \textit{Proc. SSVM}, 2011, pp. 435--446. \todo{verify}
+\bibitem{hasler2003} D. Hasler and S. S\"usstrunk, ``Measuring colourfulness in natural images,'' in \textit{Proc. SPIE Human Vision and Electronic Imaging VIII}, vol. 5007, 2003, pp. 87--95. \todo{verify}
+\bibitem{reinhard2001} E. Reinhard, M. Ashikhmin, B. Gooch, and P. Shirley, ``Color transfer between images,'' \textit{IEEE Comput. Graph. Appl.}, vol. 21, no. 5, pp. 34--41, 2001.
+\bibitem{pitie2007} F. Piti\'e, A. C. Kokaram, and R. Dahyot, ``Automated colour grading using colour distribution transfer,'' \textit{Comput. Vis. Image Underst.}, vol. 107, no. 1--2, pp. 123--137, 2007.
+\bibitem{faridul2016} H. S. Faridul \textit{et al.}, ``Colour mapping: A review of recent methods, extensions and applications,'' \textit{Comput. Graph. Forum}, vol. 35, no. 1, pp. 59--88, 2016. \todo{verify}
+\bibitem{hristova2017} H. Hristova \textit{et al.}, ``Perceptual metric for color transfer methods,'' in \textit{Proc. IEEE ICIP}, 2017. \todo{authors, pages}
+\bibitem{dreamsim2023} S. Fu \textit{et al.}, ``DreamSim: Learning new dimensions of human visual similarity using synthetic data,'' in \textit{Proc. NeurIPS}, 2023. \todo{verify}
+\bibitem{edoks2026} \todo{authors}, ``A new image similarity metric for a perceptual and transparent geometric and chromatic assessment,'' arXiv:2601.19680, 2026. [Online]. Available: \url{https://arxiv.org/abs/2601.19680} \todo{access date}
+\bibitem{genspace2026} \todo{authors, title}, arXiv:2602.23010, 2026. [Online]. Available: \url{https://arxiv.org/abs/2602.23010} \todo{access date}
+\bibitem{kodak} Eastman Kodak Company, ``Kodak lossless true color image suite.'' [Online]. Available: \url{https://r0k.us/graphics/kodak/} \todo{access date}
+\bibitem{wilson1927} E. B. Wilson, ``Probable inference, the law of succession, and statistical inference,'' \textit{J. Amer. Statist. Assoc.}, vol. 22, no. 158, pp. 209--212, 1927.
+\bibitem{mcnemar1947} Q. McNemar, ``Note on the sampling error of the difference between correlated proportions or percentages,'' \textit{Psychometrika}, vol. 12, no. 2, pp. 153--157, 1947.
+\end{thebibliography}
+
+\end{document}
