@@ -40,7 +40,7 @@ def _save(fig, out, stem):
     plt.close(fig)
 
 
-def _human_line(ax, value, horizontal, label="rater vs rater"):
+def _human_line(ax, value, horizontal, label="human reference"):
     kw = dict(color=TEXT2, lw=0.9, ls=(0, (4, 3)), zorder=1)
     if horizontal:
         ax.axhline(value, **kw)
@@ -68,10 +68,10 @@ def fig_plain(st, res, out):
     ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0, decimals=0))
     ax.grid(axis="x", color=GRID, lw=0.6, zorder=0)
     ax.set_xlabel("Agreement with human answers (pooled, 50% = chance)")
-    pair = next((v for k, v in res["humans"].items() if "~" in k), None)
+    pair = {"agreement": res["human_ceiling"]} if res.get("human_ceiling") else None
     if pair:
         _human_line(ax, pair["agreement"]["acc"], horizontal=False)
-        ax.text(pair["agreement"]["acc"] + 0.004, len(rows) - 0.6, "rater vs rater", color=TEXT2, fontsize=7, va="top")
+        ax.text(pair["agreement"]["acc"] + 0.004, len(rows) - 0.6, "human reference", color=TEXT2, fontsize=7, va="top")
     handles = [matplotlib.patches.Patch(color=SPACE_STYLE[k]["color"], label=SPACE_STYLE[k]["label"])
                for k in ("oklab", "cielab", "de2000", "rgb")]
     ax.legend(handles=handles, loc="lower right", frameon=False)
@@ -84,7 +84,7 @@ def fig_k_sweep(st, res, out):
     ks = sorted(float(k) for k in next(iter(curves.values())))
     panels = [("mean_std", "Mean/std"), ("sliced_w", "Sliced Wasserstein"), ("palette_emd", "Palette EMD")]
     fig, axes = plt.subplots(1, 3, figsize=(FULL_W, 2.2), sharey=True)
-    pair = next((v for k, v in res["humans"].items() if "~" in k), None)
+    pair = {"agreement": res["human_ceiling"]} if res.get("human_ceiling") else None
     for ax, (m, title) in zip(axes, panels):
         series = [(f"{m}@oklab", SPACE_STYLE["oklab"]), (f"{m}@cielab", SPACE_STYLE["cielab"])]
         if m == "palette_emd":
@@ -105,7 +105,7 @@ def fig_k_sweep(st, res, out):
         ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0, decimals=0))
     axes[0].set_ylabel(f"Agreement ({res['curve_target']})")
     if pair:
-        axes[0].text(ks[0], pair["agreement"]["acc"] + 0.004, "rater vs rater", color=TEXT2, fontsize=7, va="bottom")
+        axes[0].text(ks[0], pair["agreement"]["acc"] + 0.004, "human reference", color=TEXT2, fontsize=7, va="bottom")
     handles, labels = axes[2].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, bbox_to_anchor=(0.5, -0.06))
     fig.tight_layout(rect=(0, 0.06, 1, 1))

@@ -47,6 +47,7 @@ KS = [1, 1.5, 2, 3, 4, 6, 8, 12]
 WEIGHTED_SPACES = ("cielab", "oklab")
 SWEEP_METRICS = ("mean_std", "sliced_w", "palette_emd")
 COMPONENTS = ("tone", "chroma", "hue")
+CONSENSUS_SHARE = 0.75   # a question is "consensus" when at least this share of raters agree
 
 LABEL = {
     "mean_std": "Mean/std", "hist": "Histogram int.", "palette_emd": "Palette EMD",
@@ -176,19 +177,45 @@ class Study:
 
         self.raters = load_ratings(self.triplets)
         self.names = sorted(self.raters)
+        self.profiles = {}
+        for n in self.names:
+            f = ROOT / "ratings" / f"{n}.profile.json"
+            self.profiles[n] = json.loads(f.read_text()) if f.is_file() else {}
 
     # answers ------------------------------------------------------------
     def answers(self, who):
-        """{triplet_id: 'b'|'c'} for a rater, 'pooled' (list of answers) or 'consensus'."""
+        """{triplet_id: 'b'|'c'} for one rater, or 'consensus': questions where at least
+        CONSENSUS_SHARE of the (non-tie) answers agree, with at least two answers."""
         if who == "consensus":
             out = {}
             for i in self.main_ids:
-                ch = [self.raters[n].get(i, {}).get("choice") for n in self.names]
-                if all(c in ("b", "c") for c in ch) and len(set(ch)) == 1:
-                    out[i] = ch[0]
+                ch = [c for n in self.names if (c := self.raters[n].get(i, {}).get("choice")) in ("b", "c")]
+                if len(ch) >= 2:
+                    top = max(("b", "c"), key=ch.count)
+                    if ch.count(top) / len(ch) >= CONSENSUS_SHARE:
+                        out[i] = top
             return out
         return {i: a["choice"] for i, a in self.raters[who].items()
                 if a["choice"] in ("b", "c") and i in self.main_ids}
+
+    def majority_of_others(self, rater):
+        """{triplet_id: majority answer of all other raters}, ties in the vote left out."""
+        out = {}
+        for i in self.main_ids:
+            ch = [c for n in self.names if n != rater
+                  and (c := self.raters[n].get(i, {}).get("choice")) in ("b", "c")]
+            if ch and ch.count("b") != ch.count("c"):
+                out[i] = max(("b", "c"), key=ch.count)
+        return out
+
+    def human_vs_others(self, keep=lambda i: True):
+        """Each rater's agreement with the majority of the others, pooled over raters.
+        This is the human reference a metric is compared with (metric vs each rater)."""
+        correct = []
+        for n in self.names:
+            own, others = self.answers(n), self.majority_of_others(n)
+            correct += [own[i] == others[i] for i in own if i in others and keep(i)]
+        return score(correct)
 
     def pooled(self):
         return [(i, c) for n in self.names for i, c in self.answers(n).items()]
@@ -258,33 +285,39 @@ def run(st: Study):
         humans[n] = {"answered": len(r), "ties": sum(a["choice"] == "tie" for a in r.values()),
                      # repeats show b and c swapped, so a consistent rater gives the other letter
                      "self_consistency": score([a != b for a, b in reps])}
+        humans[n]["role"] = st.profiles[n].get("role")
+        humans[n]["years"] = st.profiles[n].get("years")
+    pairs_ = {}
     for x, y in combinations(st.names, 2):
         ax, ay = st.answers(x), st.answers(y)
         common = [i for i in ax if i in ay]
-        humans[f"{x}~{y}"] = {"agreement": score([ax[i] == ay[i] for i in common])}
+        pairs_[f"{x}~{y}"] = score([ax[i] == ay[i] for i in common])
     res["humans"] = humans
+    res["human_pairs"] = pairs_
+    res["human_ceiling"] = st.human_vs_others() if len(st.names) > 1 else None
 
     # A. Plain metrics
     res["plain"] = {who: {m: st.acc(m, pairs) for m in plain} for who, pairs in targets.items()}
     for who, pairs in targets.items():
         res["plain"][who]["components_fit@oklab@1"] = score(st.comp_cv_correct(pairs))
 
-    # B. Held-out chroma weight (choose k on one rater, score on another)
+    # B. Held-out chroma weight, leave-one-rater-out: k is chosen on the pooled answers of
+    # every other rater and scored on the held-out rater. (With two raters: tune on one,
+    # test on the other.)
     heldout = {}
     if len(st.names) > 1:
+        others = {n: [(i, c) for m in st.names if m != n for i, c in st.answers(m).items()] for n in st.names}
         for fam in sweep_fams:
             rows = []
-            for tune, test in [(a, b) for a in st.names for b in st.names if a != b]:
-                k_best = max(KS, key=lambda k: (st.acc(f"{fam}@{k}", targets[tune])["acc"], -k))
-                rows.append({"tuned_on": tune, "tested_on": test, "k": k_best,
+            for test in st.names:
+                k_best = max(KS, key=lambda k: (st.acc(f"{fam}@{k}", others[test])["acc"], -k))
+                rows.append({"tuned_on": "others", "tested_on": test, "k": k_best,
                              "plain": st.acc(f"{fam}@1", targets[test]),
                              "weighted": st.acc(f"{fam}@{k_best}", targets[test])})
             heldout[fam] = rows
-        rows = []
-        for tune, test in [(a, b) for a in st.names for b in st.names if a != b]:
-            rows.append({"tuned_on": tune, "tested_on": test,
-                         "weighted": score(st.comp_transfer_correct(targets[tune], targets[test]))})
-        heldout["components_fit@oklab"] = rows
+        heldout["components_fit@oklab"] = [
+            {"tuned_on": "others", "tested_on": test,
+             "weighted": score(st.comp_transfer_correct(others[test], targets[test]))} for test in st.names]
     res["heldout"] = heldout
 
     # C. Sensitivity curves. Pooled answers, so they compare directly with rater-vs-rater
@@ -315,9 +348,7 @@ def run(st: Study):
                         for g, f in groups.items()}
     if len(st.names) > 1:
         for g, f in groups.items():
-            ids = [i for i in st.main_ids if f(i)]
-            ax, ay = st.answers(st.names[0]), st.answers(st.names[1])
-            res["breakdown"][g]["humans"] = score([ax[i] == ay[i] for i in ids if i in ax and i in ay])
+            res["breakdown"][g]["humans"] = st.human_vs_others(keep=f)
 
     # E. Paired tests on the consensus set (each question counted once), or the single rater.
     res["paired_target"] = "consensus" if "consensus" in targets else st.names[0]
@@ -356,11 +387,14 @@ def write_summary(st, res):
          "brackets are 95% Wilson intervals.", ""]
     L += ["## Humans", ""]
     for k, v in res["humans"].items():
-        if "~" in k:
-            L.append(f"- Agreement between {k.replace('~', ' and ')}: **{pct(v['agreement'])}**, n={v['agreement']['n']}")
-        else:
-            L.append(f"- {k}: {v['answered']} answers, {v['ties']} ties, self-consistency on repeats "
-                     f"{pct(v['self_consistency'])}, n={v['self_consistency']['n']}")
+        who = f"{k} ({v.get('role') or 'role ?'}, {v.get('years') if v.get('years') is not None else '?'} y)"
+        L.append(f"- {who}: {v['answered']} answers, {v['ties']} ties, self-consistency on repeats "
+                 f"{pct(v['self_consistency'])}, n={v['self_consistency']['n']}")
+    if res["human_ceiling"]:
+        L.append(f"- **Human reference** (each rater vs the majority of the others, pooled): "
+                 f"**{pct(res['human_ceiling'])}**, n={res['human_ceiling']['n']}")
+    for k, v in res["human_pairs"].items():
+        L.append(f"  - {k.replace('~', ' vs ')}: {pct(v)}")
     cols = list(res["plain"])
     L += ["", "## A. Plain metrics (each space as defined, k = 1)", "",
           "| Metric | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
@@ -369,10 +403,10 @@ def write_summary(st, res):
         L.append(f"| {name(m)} | " + " | ".join(pct(res["plain"][c][m]) for c in cols) + " |")
     n_cons = res["plain"].get("consensus", {}).get(order[0], {}).get("n")
     if n_cons:
-        L.append(f"\nConsensus = the {n_cons} questions where all raters gave the same answer.")
+        L.append(f"\nConsensus = the {n_cons} questions where at least {CONSENSUS_SHARE:.0%} of raters agree.")
 
     if res["heldout"]:
-        L += ["", "## B. Held-out chroma weight (k chosen on one rater, scored on the other)", "",
+        L += ["", "## B. Held-out chroma weight (leave one rater out: k chosen on all other raters)", "",
               "| Metric | Tuned on → tested on | k | Plain (k=1) | Weighted | Gain |", "|---|---|---|---|---|---|"]
         for fam, rows in res["heldout"].items():
             for r in rows:
@@ -396,7 +430,7 @@ def write_summary(st, res):
     for m in ms:
         L.append(f"| {name(m)} | " + " | ".join(f"{res['breakdown'][g][m]['acc']:.1%}" for g in groups) + " |")
     if "humans" in res["breakdown"][groups[0]]:
-        L.append("| *Rater vs rater* | " + " | ".join(f"{res['breakdown'][g]['humans']['acc']:.1%}" for g in groups) + " |")
+        L.append("| *Human reference* | " + " | ".join(f"{res['breakdown'][g]['humans']['acc']:.1%}" for g in groups) + " |")
     L.append("| n (answers) | " + " | ".join(str(res["breakdown"][g][ms[0]]["n"]) for g in groups) + " |")
 
     L += ["", f"## E. Paired comparisons on {res['paired_target']} (exact McNemar)", ""]

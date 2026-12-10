@@ -7,6 +7,7 @@ Then open http://127.0.0.1:8000
 import base64
 import io
 import json
+import os
 import re
 import uuid
 from collections import OrderedDict
@@ -14,8 +15,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
@@ -207,6 +208,57 @@ def add_rating(r: Rating):
     with path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec) + "\n")
     return {"ok": True}
+
+
+ROLES = ("colorist", "photographer", "designer", "other_creative", "none")
+DEVICES = ("laptop", "desktop", "tablet", "phone")
+
+
+class Profile(BaseModel):
+    rater: str
+    role: str
+    years: int = Field(ge=0, le=80)
+    device: str
+    filter_off: bool         # night mode / blue-light filter turned off
+    screen: str = Field(max_length=40)
+    user_agent: str = Field(max_length=300)
+
+
+def _profile_file(rater: str) -> Path:
+    return _rater_file(rater).with_suffix(".profile.json")
+
+
+@app.get("/api/profile/{rater}")
+def get_profile(rater: str):
+    path = _profile_file(rater)
+    return json.loads(path.read_text()) if path.is_file() else None
+
+
+@app.post("/api/profile")
+def save_profile(p: Profile):
+    if p.role not in ROLES or p.device not in DEVICES:
+        raise HTTPException(400, f"role must be one of {ROLES}, device one of {DEVICES}")
+    rec = p.model_dump() | {"rater": p.rater.lower(),
+                            "time": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    _profile_file(p.rater).write_text(json.dumps(rec, indent=1))
+    return {"ok": True}
+
+
+# Study-only mode (STUDY_ONLY=1): when the server is reachable by other people, expose the
+# rating study and nothing else (no image upload / assessor endpoints).
+_STUDY_ONLY = os.environ.get("STUDY_ONLY") == "1"
+_STUDY_PATHS = ("/rate.html", "/rate.js", "/rate.css", "/img/", "/api/triplets", "/api/ratings", "/api/profile")
+
+
+@app.middleware("http")
+async def study_only_guard(request: Request, call_next):
+    if _STUDY_ONLY:
+        path = request.url.path
+        if path == "/":
+            return RedirectResponse("/rate.html")
+        if not path.startswith(_STUDY_PATHS):
+            return Response("Not found", status_code=404)
+    return await call_next(request)
 
 
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

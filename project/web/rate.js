@@ -61,9 +61,33 @@ $("start-form").addEventListener("submit", async (e) => {
       getJSON("/api/triplets"),
       getJSON(`/api/ratings/${encodeURIComponent(rater)}`),
     ]);
+    // Guard against two people picking the same name.
+    if (previous.length && !confirm(
+      `The name "${rater}" already has ${previous.length} answers.\n\n` +
+      `OK = that is me, continue where I left off.\nCancel = pick a different name.`)) {
+      status.textContent = "Please choose a different name.";
+      return;
+    }
+    await getJSON("/api/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rater,
+        role: $("role").value,
+        years: Number($("years").value),
+        device: $("device").value,
+        filter_off: $("filter-off").checked,
+        screen: `${screen.width}x${screen.height}@${window.devicePixelRatio || 1}`,
+        user_agent: navigator.userAgent.slice(0, 300),
+      }),
+    });
     S.rater = rater;
     S.order = shuffled(study.triplets, rng(hashStr(rater)));
     for (const r of previous) S.answers[r.triplet] = r.choice;
+    // rate.html?redo=ties asks the "can't tell" questions again (the newest answer counts).
+    if (new URLSearchParams(location.search).get("redo") === "ties") {
+      for (const [id, c] of Object.entries(S.answers)) if (c === "tie") delete S.answers[id];
+    }
     const first = S.order.findIndex((t) => !(t.id in S.answers));
     if (first === -1) return finish();
     S.pos = first;
@@ -161,6 +185,8 @@ function finish() {
   $("done-text").textContent =
     `${Object.keys(S.answers).length} answers saved for “${S.rater}”. You can close this tab.`;
 }
+
+if (Math.min(window.innerWidth, screen.width) < 900) $("small-screen").hidden = false;
 
 $("pick-left").addEventListener("click", () => answer("left"));
 $("pick-right").addEventListener("click", () => answer("right"));

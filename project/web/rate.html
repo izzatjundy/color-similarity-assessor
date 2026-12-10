@@ -21,10 +21,33 @@
       </ul>
       <p class="keys">Keys: <kbd>1</kbd> or <kbd>←</kbd> left · <kbd>2</kbd> or <kbd>→</kbd> right · <kbd>Space</kbd> can’t tell · <kbd>Backspace</kbd> previous question</p>
       <p class="tip">Best done in a dim room, with screen brightness fixed and night mode / blue-light filter turned off.</p>
+      <p id="small-screen" class="warn" hidden>Your screen looks small. Please use a laptop or desktop if you can: phones make the images too small to judge color well.</p>
       <form id="start-form">
-        <label>Your name <input id="rater" required pattern="[A-Za-z0-9_\-]{1,40}" placeholder="e.g. izzat" autocomplete="off"></label>
+        <label>Name (letters/numbers, no spaces)
+          <input id="rater" required pattern="[A-Za-z0-9_\-]{1,40}" placeholder="e.g. izzat" autocomplete="off"></label>
+        <label>Your background
+          <select id="role" required>
+            <option value="" disabled selected>choose…</option>
+            <option value="colorist">Colorist / color grader</option>
+            <option value="photographer">Photographer</option>
+            <option value="designer">Designer</option>
+            <option value="other_creative">Other visual / creative work</option>
+            <option value="none">None of these</option>
+          </select></label>
+        <label>Years of experience in it
+          <input id="years" type="number" min="0" max="80" value="0" required></label>
+        <label>Device
+          <select id="device" required>
+            <option value="" disabled selected>choose…</option>
+            <option value="laptop">Laptop</option>
+            <option value="desktop">Desktop monitor</option>
+            <option value="tablet">Tablet</option>
+            <option value="phone">Phone</option>
+          </select></label>
+        <label class="check"><input id="filter-off" type="checkbox" required> Night mode / blue-light filter is off</label>
         <button type="submit">Start</button>
       </form>
+      <p class="tip">Your name is only used to keep your answers together. Answers are used for a course paper (IF4073, ITB).</p>
       <p id="start-status" class="status"></p>
     </div>
   </section>
