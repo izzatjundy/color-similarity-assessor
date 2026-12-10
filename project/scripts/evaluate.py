@@ -212,12 +212,17 @@ class Study:
         return out
 
     def human_vs_others(self, keep=lambda i: True):
-        """Each rater's agreement with the majority of the others, pooled over raters.
-        This is the human reference a metric is compared with (metric vs each rater)."""
+        """Human reference: agreement between two raters, pooled over every pair of raters
+        and every question both answered. This is on the same footing as a metric's score
+        (metric vs one rater, on all of that rater's questions).
+
+        Agreement with the *majority* of the other raters is not used: with an even number
+        of others, tied votes are dropped, which removes the hardest questions and inflates
+        the reference."""
         correct = []
-        for n in self.names:
-            own, others = self.answers(n), self.majority_of_others(n)
-            correct += [own[i] == others[i] for i in own if i in others and keep(i)]
+        for x, y in combinations(self.names, 2):
+            ax, ay = self.answers(x), self.answers(y)
+            correct += [ax[i] == ay[i] for i in ax if i in ay and keep(i)]
         return score(correct)
 
     def pooled(self):
@@ -394,7 +399,7 @@ def write_summary(st, res):
         L.append(f"- {who}: {v['answered']} answers, {v['ties']} ties, self-consistency on repeats "
                  f"{pct(v['self_consistency'])}, n={v['self_consistency']['n']}")
     if res["human_ceiling"]:
-        L.append(f"- **Human reference** (each rater vs the majority of the others, pooled): "
+        L.append(f"- **Human reference** (rater vs rater, pooled over all pairs): "
                  f"**{pct(res['human_ceiling'])}**, n={res['human_ceiling']['n']}")
     for k, v in res["human_pairs"].items():
         L.append(f"  - {k.replace('~', ' vs ')}: {pct(v)}")
