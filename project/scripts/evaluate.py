@@ -116,8 +116,12 @@ def load_ratings(triplets):
                 r = json.loads(line)
                 if r["triplet"] in triplets:
                     latest[r["triplet"]] = {"choice": r["choice"], "ms": r["ms"]}
-        if latest:
+        # Only complete sessions count: a rater still in progress (or who stopped early)
+        # would otherwise enter the analysis with a partial, unbalanced set of answers.
+        if len(latest) == len(triplets):
             raters[path.stem] = latest
+        elif latest:
+            print(f"  skipping {path.stem}: {len(latest)}/{len(triplets)} answers (incomplete)")
     return raters
 
 

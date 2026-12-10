@@ -27,3 +27,4 @@ Same for every rater, so that differences come from people and not from the setu
 | izzat | 2026-12-09 | first session, before the protocol was written; t190 re-asked 2026-12-10 |
 | anella | 2026-12-09 | first session, before the protocol was written |
 | shafa | 2026-12-10 | designer, 6 y; fast rater (median 1.7 s) but consistent: 85% on repeats, fastest answers agree most with others |
+| fathir | 2026-12-10 | photographer, 7 y; fast (median 1.5 s, 45 answers < 1 s); 80% on repeats; lowest agreement with others (62–66%), and his fastest answers agree least |
