@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+# LaTeX build artifacts
+report/**/*.aux
+report/**/*.log
+report/**/*.out
+report/**/*.synctex.gz
+report/**/*.bbl
+report/**/*.blg
+
+# Datasets and generated images (re-create with scripts/fetch_kodak.py and scripts/make_moods.py)
+project/data/

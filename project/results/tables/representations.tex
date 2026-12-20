@@ -1,0 +1,21 @@
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Representation (OkLab) & Plain & Weighted (held out) & $k$ chosen \\
+\midrule
+Mean/std & 60.5\% & 70.1\% [67, 73] & 4 \\
+Color moments & 61.3\% & 66.0\% [63, 69] & 6, 8 \\
+3-D histogram & 67.4\% & -- & n/a \\
+Tonal ranges & 58.6\% & 68.3\% [65, 71] & 4, 6, 8 \\
+Neutral cast & 64.8\% & -- & 1 (no effect) \\
+Sliced Wasserstein & 59.6\% & 70.3\% [67, 73] & 8, 12 \\
+Palette + EMD & 58.4\% & 69.8\% [67, 73] & 6, 8 \\
+Tone+chroma+hue (fitted) & -- & 69.1\% [66, 72] & fitted \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Reference: other color spaces (plain)}} \\
+Sliced Wasserstein, CIELAB & 68.4\% & & \\
+Palette + EMD, CIEDE2000 & 65.5\% & & \\
+Sliced Wasserstein, sRGB & 59.6\% & & \\
+\midrule
+Rater vs rater & \multicolumn{2}{r}{68.3\% [66, 70]} & \\
+\bottomrule
+\end{tabular}

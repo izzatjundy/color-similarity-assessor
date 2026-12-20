@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Color Similarity Study</title>
+  <link rel="stylesheet" href="rate.css">
+</head>
+<body>
+  <section id="start" class="screen">
+    <div class="intro">
+      <h1>Color similarity study</h1>
+      <p>You will see a <b>reference</b> image on top and two images below it.
+         Pick the one whose <b>overall color</b> is closer to the reference.</p>
+      <ul>
+        <li>Judge the colors: palette, brightness and contrast, warm or cool cast, how colorful it is.</li>
+        <li><b>Ignore what the pictures show.</b> A parrot and a lighthouse can still have the same color look.</li>
+        <li>Go with your first impression, about 3–5 seconds per question.</li>
+        <li>If <b>both</b> look far from the reference, still pick the one that is <b>less far</b>.</li>
+        <li>Use “can’t tell” only when you would truly be guessing, when both feel equally close or equally far.</li>
+      </ul>
+      <p class="keys">Keys: <kbd>1</kbd> or <kbd>←</kbd> left · <kbd>2</kbd> or <kbd>→</kbd> right · <kbd>Space</kbd> can’t tell · <kbd>Backspace</kbd> previous question</p>
+      <p class="tip">Best done in a dim room, with screen brightness fixed and night mode / blue-light filter turned off.</p>
+      <p id="small-screen" class="warn" hidden>Your screen looks small. Please use a laptop or desktop if you can: phones make the images too small to judge color well.</p>
+      <form id="start-form">
+        <label>Name (letters/numbers, no spaces)
+          <input id="rater" required pattern="[A-Za-z0-9_\-]{1,40}" placeholder="e.g. izzat" autocomplete="off"></label>
+        <label>Your background
+          <select id="role" required>
+            <option value="" disabled selected>choose…</option>
+            <option value="colorist">Colorist / color grader</option>
+            <option value="photographer">Photographer</option>
+            <option value="designer">Designer</option>
+            <option value="other_creative">Other visual / creative work</option>
+            <option value="none">None of these</option>
+          </select></label>
+        <label>Years of experience in it
+          <input id="years" type="number" min="0" max="80" value="0" required></label>
+        <label>Device
+          <select id="device" required>
+            <option value="" disabled selected>choose…</option>
+            <option value="laptop">Laptop</option>
+            <option value="desktop">Desktop monitor</option>
+            <option value="tablet">Tablet</option>
+            <option value="phone">Phone</option>
+          </select></label>
+        <label class="check"><input id="filter-off" type="checkbox" required> Night mode / blue-light filter is off</label>
+        <button type="submit">Start</button>
+      </form>
+      <p class="tip">Your name is only used to keep your answers together. Answers are used for a course paper (IF4073, ITB).</p>
+      <p id="start-status" class="status"></p>
+    </div>
+  </section>
+
+  <section id="trial" class="screen" hidden>
+    <div class="topbar">
+      <span id="progress-text"></span>
+      <div class="bar"><i id="progress-bar"></i></div>
+      <button id="back" class="ghost" title="Backspace">← Previous</button>
+    </div>
+    <div class="ref">
+      <span class="label">Reference</span>
+      <img id="img-a" alt="reference">
+    </div>
+    <div class="choices">
+      <button class="choice" id="pick-left"><img id="img-left" alt="left option"><span>1</span></button>
+      <button class="choice" id="pick-right"><img id="img-right" alt="right option"><span>2</span></button>
+    </div>
+    <div class="bottombar">
+      <button id="tie" class="ghost">Can’t tell (Space)</button>
+    </div>
+    <div id="blank"></div>
+  </section>
+
+  <section id="done" class="screen" hidden>
+    <div class="intro">
+      <h1>Done, thank you!</h1>
+      <p id="done-text"></p>
+    </div>
+  </section>
+
+  <script src="rate.js"></script>
+</body>
+</html>
